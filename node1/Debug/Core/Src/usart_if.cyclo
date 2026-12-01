@@ -1,0 +1,12 @@
+../Drivers/STM32WLxx_HAL_Driver/Inc/stm32wlxx_ll_bus.h:1062:22:LL_APB1_GRP1_ForceReset	1
+../Drivers/STM32WLxx_HAL_Driver/Inc/stm32wlxx_ll_bus.h:1107:22:LL_APB1_GRP1_ReleaseReset	1
+../Drivers/STM32WLxx_HAL_Driver/Inc/stm32wlxx_ll_exti.h:265:22:LL_EXTI_EnableIT_0_31	1
+../Core/Src/usart_if.c:97:25:vcom_Init	1
+../Core/Src/usart_if.c:111:25:vcom_DeInit	1
+../Core/Src/usart_if.c:134:6:vcom_Trace	1
+../Core/Src/usart_if.c:145:32:vcom_Trace_Blocking	1
+../Core/Src/usart_if.c:151:25:vcom_Trace_DMA	1
+../Core/Src/usart_if.c:163:25:vcom_ReceiveInit	3
+../Core/Src/usart_if.c:199:6:vcom_Resume	2
+../Core/Src/usart_if.c:215:6:HAL_UART_TxCpltCallback	2
+../Core/Src/usart_if.c:230:6:HAL_UART_RxCpltCallback	4

@@ -1,0 +1,13 @@
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:164:19:HAL_RNG_Init	10
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:282:19:HAL_RNG_DeInit	5
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:356:13:HAL_RNG_MspInit	1
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:371:13:HAL_RNG_MspDeInit	1
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:638:19:HAL_RNG_GenerateRandomNumber	10
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:728:19:HAL_RNG_GenerateRandomNumber_IT	3
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:777:6:HAL_RNG_IRQHandler	7
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:864:10:HAL_RNG_ReadLastRandomNumber	1
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:881:13:HAL_RNG_ReadyDataCallback	1
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:897:13:HAL_RNG_ErrorCallback	1
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:931:22:HAL_RNG_GetState	1
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:941:10:HAL_RNG_GetError	1
+../Drivers/STM32WLxx_HAL_Driver/Src/stm32wlxx_hal_rng.c:963:19:RNG_RecoverSeedError	7
