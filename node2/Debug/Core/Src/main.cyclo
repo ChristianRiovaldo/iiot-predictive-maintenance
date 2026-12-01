@@ -1,0 +1,12 @@
+../Drivers/STM32WLxx_HAL_Driver/Inc/stm32wlxx_ll_rcc.h:1257:22:LL_RCC_LSE_SetDriveCapability	1
+../Drivers/STM32WLxx_HAL_Driver/Inc/stm32wlxx_ll_bus.h:449:22:LL_AHB2_GRP1_EnableClock	1
+../Core/Src/main.c:72:13:HSE_Init	5
+../Core/Src/main.c:114:5:main	1
+../Core/Src/main.c:160:6:SystemClock_Config	3
+../Core/Src/main.c:213:6:MX_ADC_Init	2
+../Core/Src/main.c:260:13:MX_RNG_Init	2
+../Core/Src/main.c:287:6:MX_RTC_Init	4
+../Core/Src/main.c:348:6:MX_SUBGHZ_Init	2
+../Core/Src/main.c:374:6:MX_USART2_UART_Init	5
+../Core/Src/main.c:422:6:MX_GPIO_Init	1
+../Core/Src/main.c:457:6:Error_Handler	1

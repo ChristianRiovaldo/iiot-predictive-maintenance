@@ -1,0 +1,9 @@
+../Drivers/STM32WLxx_HAL_Driver/Inc/stm32wlxx_ll_bus.h:449:22:LL_AHB2_GRP1_EnableClock	1
+../LoRaWAN/Target/radio_board_if.c:73:9:RBI_Init	1
+../LoRaWAN/Target/radio_board_if.c:110:9:RBI_DeInit	1
+../LoRaWAN/Target/radio_board_if.c:137:9:RBI_ConfigRFSwitch	4
+../LoRaWAN/Target/radio_board_if.c:183:9:RBI_GetTxConfig	1
+../LoRaWAN/Target/radio_board_if.c:209:9:RBI_IsTCXO	1
+../LoRaWAN/Target/radio_board_if.c:235:9:RBI_IsDCDC	1
+../LoRaWAN/Target/radio_board_if.c:261:9:RBI_GetRFOMaxPowerConfig	2
+../LoRaWAN/Target/radio_board_if.c:299:13:E77_RfSwitchOff	1
