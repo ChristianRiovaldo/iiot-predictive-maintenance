@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-import base64
 import json
 import os
 import sys
-
 import paho.mqtt.client as mqtt
 
 # ==============================================================================
@@ -12,7 +10,7 @@ import paho.mqtt.client as mqtt
 NODE_TOPIC_MAP = {
     "737fa3925c5c2bba": "/iiot/node1",
     "e02d6ee6c5f39cfd": "/iiot/node2",
-    "b5770a367b5cba7d": "/iiot/node3",
+    "b5770a367b5cba7d": "/iiot/node3"
 }
 
 # 1. ChirpStack MQTT Broker (Subscriber / Local Gateway)
@@ -39,7 +37,7 @@ ENV_SENSOR_MAP = {
     2: "ID_CO_I2C",
     3: "ID_PMS7003T",
     4: "ID_CO2_UART",
-    5: "ID_H2S_SEN0568",
+    5: "ID_H2S_SEN0568"
 }
 
 
@@ -50,64 +48,37 @@ def parse_env_sensor(sensor_id, val1, val2):
     if sensor_id == 1:  # ID_BME688
         return {
             "temperature": round(val1 / 10.0, 2),
-            "humidity": round(val2 / 10.0, 2),
+            "humidity": round(val2 / 10.0, 2)
         }, "°C, %"
     elif sensor_id == 2:  # ID_CO_I2C
         return {
-            "co_ppm": round(val1 / 10.0, 2),
+            "co_ppm": round(val1 / 10.0, 2)
         }, "PPM"
     elif sensor_id == 3:  # ID_PMS7003T
         return {
             "pm2_5": val1,
-            "pm10": val2,
+            "pm10": val2
         }, "ug/m3"
     elif sensor_id == 4:  # ID_CO2_UART
         return {
-            "co2": val1,
+            "co2": val1
         }, "PPM"
     elif sensor_id == 5:  # ID_H2S_SEN0568
         return {
             "adc_raw": val1,
-            "voltage": round(val2 / 100.0, 2),
+            "voltage": round(val2 / 100.0, 2)
         }, "V"
     else:  # ID_NONE (0)
         return {
-            "status": "no_env_sensor",
+            "status": "no_env_sensor"
         }, "-"
-
-
-# ==============================================================================
-# HELPER
-# ==============================================================================
-def decode_raw_payload(data_json):
-    raw_data = data_json.get("data", "")
-    if not raw_data:
-        return b"", ""
-    try:
-        raw = base64.b64decode(raw_data)
-        text = raw.decode("utf-8", errors="replace")
-        return raw, text
-    except Exception:
-        return b"", ""
-
-
-def is_printable_text(raw: bytes) -> bool:
-    if not raw:
-        return False
-    for b in raw:
-        if b in (9, 10, 13):
-            continue
-        if b < 32 or b > 126:
-            return False
-    return True
 
 
 # ==============================================================================
 # CALLBACK FUNCTIONS
 # ==============================================================================
-def on_sub_connect(client, userdata, flags, rc, properties=None):
-    rc_value = getattr(rc, "value", rc)
-    if rc_value == 0:
+def on_sub_connect(client, userdata, flags, rc):
+    if rc == 0:
         print(f"[ChirpStack] Terhubung ke {CHIRPSTACK_BROKER}:{CHIRPSTACK_PORT}")
         client.subscribe(CHIRPSTACK_TOPIC, qos=1)
         print(f"[ChirpStack] Subscribed ke wildcard topik: {CHIRPSTACK_TOPIC}")
@@ -115,9 +86,8 @@ def on_sub_connect(client, userdata, flags, rc, properties=None):
         print(f"[ChirpStack] Gagal terhubung, error code: {rc}")
 
 
-def on_pub_connect(client, userdata, flags, rc, properties=None):
-    rc_value = getattr(rc, "value", rc)
-    if rc_value == 0:
+def on_pub_connect(client, userdata, flags, rc):
+    if rc == 0:
         print(f"[EMQX] Terhubung ke {EMQX_BROKER}:{EMQX_PORT}")
     else:
         print(f"[EMQX] Gagal terhubung ke EMQX, error code: {rc}")
@@ -128,78 +98,47 @@ def on_chirpstack_message(client, userdata, msg):
         raw_payload = msg.payload.decode("utf-8")
         data_json = json.loads(raw_payload)
 
+        # 1. Ekstrak DevEUI & Metadata
         dev_info = data_json.get("deviceInfo", {})
         dev_eui = dev_info.get("devEui", "").lower()
         dev_name = dev_info.get("deviceName", "unknown-node")
         f_cnt = data_json.get("fCnt", 0)
-        f_port = data_json.get("fPort", 0)
 
-        # Filter hanya DevEUI yang terdaftar
+        # 2. Filter hanya DevEUI yang terdaftar (Node 1, Node 2, Node 3)
         if dev_eui not in NODE_TOPIC_MAP:
             return
 
         target_topic = NODE_TOPIC_MAP[dev_eui]
-        decoded_object = data_json.get("object") or {}
+        decoded_object = data_json.get("object", {})
 
-        raw, raw_text = decode_raw_payload(data_json)
-        hex_str = raw.hex()
+        if not decoded_object:
+            print(f"[Warning] {dev_name} ({dev_eui}) tidak memiliki field 'object' hasil decode.")
+            return
 
-        # ------------------------------------------------------------------
-        # 1. Pesan teks (node2 "Hello from E77")
-        # ------------------------------------------------------------------
-        message = None
-        if isinstance(decoded_object, dict):
-            message = decoded_object.get("message")
+        # 3. Ekstrak & Parsing Data Seragam untuk Semua Node
+        sensor_id = decoded_object.get("sensor_id", 0)
+        val1 = decoded_object.get("val1", 0)
+        val2 = decoded_object.get("val2", 0)
+        voltage_v = round(float(decoded_object.get("voltage_v", 0.0)), 2)
+        current_ma = round(float(decoded_object.get("current_ma", 0.0)), 1)
 
-        # Kalau codec ChirpStack belum aktif, decode data mentah sebagai teks
-        if message is None and is_printable_text(raw):
-            message = raw_text
+        val_data, unit_str = parse_env_sensor(sensor_id, val1, val2)
 
-        is_text_payload = (
-            message is not None
-            and not (isinstance(decoded_object, dict) and "sensor_id" in decoded_object)
-        )
-
-        if is_text_payload:
-            emqx_payload = {
-                "device_name": dev_name,
-                "packet_id": f_cnt,
-                "sensor_type": "TEXT",
-                "val": {
-                    "message": message,
-                },
-                "unit": "-",
-                "fPort": f_port,
-                "hex": decoded_object.get("hex", hex_str),
-                "length": decoded_object.get("length", len(raw)),
+        emqx_payload = {
+            "device_name": dev_name,
+            "packet_id": f_cnt,
+            "sensor_type": ENV_SENSOR_MAP.get(sensor_id, "UNKNOWN"),
+            "val": val_data,
+            "unit": unit_str,
+            "power": {
+                "voltage_v": voltage_v,
+                "current_ma": current_ma
             }
-        else:
-            # --------------------------------------------------------------
-            # 2. Payload sensor lama (node1/node3)
-            # --------------------------------------------------------------
-            sensor_id = decoded_object.get("sensor_id", 0)
-            val1 = decoded_object.get("val1", 0)
-            val2 = decoded_object.get("val2", 0)
-            voltage_v = round(float(decoded_object.get("voltage_v", 0.0)), 2)
-            current_ma = round(float(decoded_object.get("current_ma", 0.0)), 1)
-
-            val_data, unit_str = parse_env_sensor(sensor_id, val1, val2)
-
-            emqx_payload = {
-                "device_name": dev_name,
-                "packet_id": f_cnt,
-                "sensor_type": ENV_SENSOR_MAP.get(sensor_id, "UNKNOWN"),
-                "val": val_data,
-                "unit": unit_str,
-                "power": {
-                    "voltage_v": voltage_v,
-                    "current_ma": current_ma,
-                },
-                "fPort": f_port,
-            }
+        }
 
         json_output = json.dumps(emqx_payload, indent=2)
 
+        # 4. Publish ke EMQX Broker sesuai topik masing-masing node
         res = pub_client.publish(target_topic, json_output, qos=1)
         if res.rc == mqtt.MQTT_ERR_SUCCESS:
             print(f"\n[Forward -> EMQX] DevEUI: {dev_eui} | Topik: {target_topic}")
