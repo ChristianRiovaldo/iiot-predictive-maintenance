@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
 """Forward ChirpStack uplinks to EMQX.
 
-Payload format (9 bytes):
+Payload format (9 bytes, tanpa header 0xAA 0x55 dan tanpa CRC-8):
     [0]    sensor_id (uint8)
     [1..2] val1 (int16 big-endian)
     [3..4] val2 (uint16 big-endian)
-    [5..6] v_bus * 100 (uint16 big-endian, Volt)
-    [7..8] i_bus * 10 (int16 big-endian, mA)
+    [5..6] v_bus * 100 (uint16 big-endian, Volt dari INA226)
+    [7..8] i_bus * 10 (int16 big-endian, mA dari INA226)
+
+Pemetaan sensor_id:
+    1 = BME688      -> temperature (val1/10 C), humidity (val2/10 %)
+    2 = CO_I2C      -> co_ppm (val1/10 ppm)
+    3 = PMS7003T    -> pm2_5 (val1 ug/m3), pm10 (val2 ug/m3)
+    4 = CO2_UART    -> co2_ppm (val1 ppm)
+    5 = H2S_SEN0568 -> h2s_ppm (val1/100 ppm), h2s_voltage (val2/100 V)
+    6 = CH4         -> ch4_ppm (val1 ppm), ch4_voltage (val2/100 V)
+    7 = LPG         -> lpg_ppm (val1 ppm), lpg_voltage (val2/100 V)
 
 The script prefers the decoded ChirpStack "object" field (JavaScript codec)
 and falls back to decoding the raw base64 payload when the codec is not set.
@@ -26,10 +35,10 @@ import paho.mqtt.client as mqtt
 # KONFIGURASI MAPPING NODE & TOPIK EMQX
 # ==============================================================================
 NODE_TOPIC_MAP = {
-    # "737fa3925c5c2bba": "/iiot/node1",
-    # "e02d6ee6c5f39cfd": "/iiot/node2",
-    # "b5770a367b5cba7d": "/iiot/node3",
     "a5eb12ec3b976416": "/iiot/node1",
+    "b8a981137b70fc68": "/iiot/node2",
+    "cf758a81dd3c0c9c": "/iiot/node3",
+    "47e720dd24815ae7": "/iiot/node4",
 }
 
 # 1. ChirpStack MQTT Broker (Subscriber / Local Gateway)
@@ -60,6 +69,19 @@ ENV_SENSOR_MAP = {
     3: "PMS7003T",
     4: "CO2_UART",
     5: "H2S_SEN0568",
+    6: "CH4",
+    7: "LPG",
+}
+
+# Field wajib dari event["object"] per sensor_id (memicu fallback jika codec ChirpStack belum diperbarui)
+REQUIRED_OBJECT_KEYS = {
+    1: ("temperature", "humidity"),
+    2: ("co_ppm",),
+    3: ("pm2_5", "pm10"),
+    4: ("co2_ppm",),
+    5: ("h2s_ppm", "h2s_voltage"),
+    6: ("ch4_ppm", "ch4_voltage"),
+    7: ("lpg_ppm", "lpg_voltage"),
 }
 
 
@@ -161,20 +183,28 @@ def parse_raw_payload(raw: bytes):
         data["sensor_name"] = "BME688"
         data["temperature"] = val1 / 10.0
         data["humidity"] = val2 / 10.0
-    elif sensor_id == 2:  # CO_I2C
+    elif sensor_id == 2:  # CO_I2C (DFRobot SEN0466)
         data["sensor_name"] = "CO_I2C"
         data["co_ppm"] = val1 / 10.0
     elif sensor_id == 3:  # PMS7003T
         data["sensor_name"] = "PMS7003T"
         data["pm2_5"] = val1
         data["pm10"] = val2
-    elif sensor_id == 4:  # CO2_UART
+    elif sensor_id == 4:  # CO2_UART (MH-Z19B)
         data["sensor_name"] = "CO2_UART"
         data["co2_ppm"] = val1
-    elif sensor_id == 5:  # H2S_SEN0568
+    elif sensor_id == 5:  # H2S_SEN0568 (val1 = ppm * 100, val2 = Vout * 100)
         data["sensor_name"] = "H2S_SEN0568"
-        data["h2s_adc"] = val1
+        data["h2s_ppm"] = val1 / 100.0
         data["h2s_voltage"] = val2 / 100.0
+    elif sensor_id == 6:  # CH4 Analog (val1 = ppm bulat, val2 = Vout * 100)
+        data["sensor_name"] = "CH4"
+        data["ch4_ppm"] = val1
+        data["ch4_voltage"] = val2 / 100.0
+    elif sensor_id == 7:  # LPG Analog MQ-5 (val1 = ppm bulat, val2 = Vout * 100)
+        data["sensor_name"] = "LPG"
+        data["lpg_ppm"] = val1
+        data["lpg_voltage"] = val2 / 100.0
     else:  # UNKNOWN / ID_NONE
         data["sensor_name"] = "UNKNOWN"
         data["val1"] = val1
@@ -223,10 +253,28 @@ def format_sensor_reading(decoded: dict):
         return (
             sensor_name,
             {
-                "h2s_adc": int(decoded.get("h2s_adc", 0)),
+                "h2s_ppm": round(float(decoded.get("h2s_ppm", 0.0)), 2),
                 "h2s_voltage": round(float(decoded.get("h2s_voltage", 0.0)), 2),
             },
-            "V",
+            "PPM, V",
+        )
+    elif sensor_id == 6:  # CH4
+        return (
+            sensor_name,
+            {
+                "ch4_ppm": int(decoded.get("ch4_ppm", 0)),
+                "ch4_voltage": round(float(decoded.get("ch4_voltage", 0.0)), 2),
+            },
+            "PPM, V",
+        )
+    elif sensor_id == 7:  # LPG
+        return (
+            sensor_name,
+            {
+                "lpg_ppm": int(decoded.get("lpg_ppm", 0)),
+                "lpg_voltage": round(float(decoded.get("lpg_voltage", 0.0)), 2),
+            },
+            "PPM, V",
         )
     elif sensor_id == 0:  # ID_NONE
         return (
@@ -243,6 +291,23 @@ def format_sensor_reading(decoded: dict):
             },
             "-",
         )
+
+
+def _is_decoded_object_valid(decoded) -> bool:
+    if (
+        not isinstance(decoded, dict)
+        or "sensor_id" not in decoded
+        or "v_bus" not in decoded
+    ):
+        return False
+    try:
+        sid = int(decoded["sensor_id"])
+    except (TypeError, ValueError):
+        return False
+    required_keys = REQUIRED_OBJECT_KEYS.get(sid)
+    if required_keys and not all(k in decoded for k in required_keys):
+        return False
+    return True
 
 
 # ==============================================================================
@@ -288,12 +353,8 @@ def on_chirpstack_message(client, userdata, msg):
 
         decoded = event.get("object")
 
-        # Jika codec ChirpStack belum aktif atau format object tidak sesuai, decode manual 9-byte
-        if (
-            not isinstance(decoded, dict)
-            or "sensor_id" not in decoded
-            or "v_bus" not in decoded
-        ):
+        # Jika codec ChirpStack belum aktif/belum diperbarui atau format object tidak sesuai, decode manual 9-byte
+        if not _is_decoded_object_valid(decoded):
             fallback = parse_raw_payload(raw)
             if fallback is None:
                 print(
